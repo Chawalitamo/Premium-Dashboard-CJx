@@ -302,7 +302,7 @@ function overview(){
     <table><tr><th class="l">DC</th><th>สาขา</th><th>ชิ้นรวม</th><th>ชิ้น/สาขา/วัน</th></tr>
     ${dcs.map(d=>`<tr><td>DC${d.k}</td><td>${d.n}</td><td>${nf(d.T)}</td><td>${d.per.toFixed(2)}</td></tr>`).join('')}</table>
     <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">ตัวเลขรายสาขานับจาก ${m.sdays.length?fd(m.sdays[0]):'—'}${m.dates.some(d=>days[d].src==='total')?' เท่านั้น (บางวันมีเฉพาะยอดรวมต่อสินค้า)':''}</div></div>
-  </div>`;
+  </div>${sameDay()}`;
 }
 function insights(){
   const m=mdl, out=[];
@@ -325,6 +325,66 @@ function insights(){
   if(dn.length)out.push(`<li class="bad">${dn.length} สาขายอดตกแรงกว่าค่ากลางเครือข่าย (≥30% ต่ำกว่า)<small>${esc(dn.slice(0,5).map(s=>`${s.n} ${s.q7}→${s.l7}`).join(' · '))}</small></li>`);
   return out.join('');
 }
+/* ---------- extra analytics: quota projection · stores to follow · same-day comparison ---------- */
+const med=a=>{if(!a.length)return 0;const b=a.slice().sort((x,y)=>x-y),k=b.length>>1;return b.length%2?b[k]:(b[k-1]+b[k])/2};
+function quotaProj(){
+  const m=mdl, L=m.left, d3=[0,1,2].map(k=>addD(m.last,-k));
+  const av3=SKUS.map((_,i)=>d3.reduce((a,d)=>a+(m.prod[d]?m.prod[d][i]:0),0)/3);
+  const dstr=n=>(!isFinite(n)||n>400)?'—':fd(addD(m.last,Math.ceil(n)));
+  let bad=0,rows='';
+  SKUS.forEach((s,i)=>{
+    const rem=Math.max(0,s.q-m.cum[i]), a7=m.avg7[i], a3=av3[i];
+    const n7=a7>0?rem/a7:Infinity, n3=a3>0?rem/a3:Infinity;
+    const lo=Math.min(n7,n3), hi=Math.max(n7,n3);
+    const raw=m.cum[i]+a7*L, left=s.q-raw;
+    let pill,rng;
+    if(rem<=0){pill='<span class="pill bad">แลกครบแล้ว</span>';rng='—'}
+    else{
+      rng=dstr(lo)===dstr(hi)?dstr(lo):dstr(lo)+' – '+dstr(hi);
+      if(hi<L){pill='<span class="pill bad">หมดก่อนจบแน่</span>';bad++}
+      else if(lo<L){pill='<span class="pill warn">อาจหมดก่อนจบ</span>';bad++}
+      else pill='<span class="pill ok">พอถึงวันจบ</span>';
+    }
+    const lv=rem<=0?0:left;
+    rows+=`<tr><td class="l"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${GC[s.g]};margin-right:6px"></span>${s.n}</td><td>${nf(rem)}</td><td>${a7.toFixed(1)}</td><td>${a3.toFixed(1)}</td><td>${rng}</td><td>${rem<=0?'—':nf(Math.min(s.q,raw))}</td><td class="${lv<0?'dn':''}">${rem<=0?'—':(lv>=0?nf(lv):'ขาด '+nf(-lv))}</td><td class="l">${pill}</td></tr>`;
+  });
+  return `<div class="card"><h2>คาดการณ์ Quota หมด<small>ถึงวันจบแคมเปญ ${fd(END)} · เหลือ ${L} วัน · ${bad?bad+' รายการเสี่ยง':'ทุกรายการพอ'}</small></h2>
+   <div class="scroll"><table><tr><th class="l">สินค้า</th><th>Quota คงเหลือ</th><th>เฉลี่ย 7 วัน/วัน</th><th>เฉลี่ย 3 วัน/วัน</th><th>คาดหมดช่วงวันที่</th><th>คาดแลกรวมถึงวันจบ</th><th>เหลือ / ขาด ณ วันจบ</th><th class="l">สถานะ</th></tr>${rows}</table></div>
+   <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">ประมาณจากอัตราแลกล่าสุด: ช่วงวันที่ = ระหว่างค่าเฉลี่ย 3 วัน กับ 7 วัน (ปกติยอดแลกชะลอลงหลังช่วงเปิดแคมเปญ ค่า 3 วันจึงมักให้วันหมดช้ากว่า) · "ขาด" = ยอดที่คาดว่าจะแลกเกิน Quota · Quota คงเหลือไม่ใช่สต็อกจริงในคลัง</div></div>`;
+}
+function watchStores(){
+  const m=mdl, first=m.sdays[0]; if(!first)return '';
+  const info=m.st.filter(s=>s.dc>0).map(s=>{
+    const od=(s.o&&s.o>first)?diffD(s.o,m.last)+1:m.sl;
+    return Object.assign({},s,{od,rate:od>0?s.T/od:0})}).filter(s=>s.od>=7);
+  const peer={};[0,1,2,3,4].forEach(k=>peer[k]=med(info.filter(s=>s.coh===k).map(s=>s.rate)));
+  const zero=info.filter(s=>s.T===0).sort((a,b)=>a.n.localeCompare(b.n));
+  const low=info.filter(s=>s.T>0&&peer[s.coh]>0&&s.rate<peer[s.coh]*.5).map(s=>Object.assign(s,{pr:s.rate/peer[s.coh]})).sort((a,b)=>a.pr-b.pr);
+  const code=c=>c.replace(/^CJX0{0,2}/,'T');
+  const lowRows=low.slice(0,15).map(s=>`<tr><td class="l">${esc(s.n)} <span class="n1">${code(s.c)}</span></td><td>${esc(COH[s.coh])}</td><td>${nf(s.T)}</td><td>${s.rate.toFixed(2)}</td><td>${peer[s.coh].toFixed(2)}</td><td class="dn">${(s.pr*100).toFixed(0)}%</td></tr>`).join('');
+  return `<div class="grid two"><div class="card"><h2>สาขายอดต่ำกว่ากลุ่มเดียวกัน<small>${low.length} สาขา · ต่ำกว่า 50% ของค่ากลาง</small></h2>
+    ${low.length?`<div class="scroll"><table><tr><th class="l">สาขา</th><th class="l">อายุร้าน</th><th>รวมชิ้น</th><th>ชิ้น/วัน</th><th>ค่ากลางกลุ่ม</th><th>% ของกลุ่ม</th></tr>${lowRows}</table></div>${low.length>15?`<div class="note" style="color:var(--mu);font-size:15px;margin-top:6px">แสดง 15 จาก ${low.length} สาขา (เรียงจากต่ำสุด)</div>`:''}`:'<div style="color:var(--mu)">ไม่พบสาขาที่ต่ำผิดปกติ</div>'}
+    <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">เทียบชิ้น/สาขา/วันกับค่ากลาง (median) ของสาขาที่อายุร้านกลุ่มเดียวกัน · ไม่รวมสาขาที่เปิดมาไม่ถึง 7 วัน</div></div>
+   <div class="card"><h2>สาขาที่ยังไม่มียอดแลกเลย<small>${zero.length} สาขา</small></h2>
+    ${zero.length?`<div style="display:flex;flex-wrap:wrap;gap:6px">${zero.map(s=>`<span class="chip">${esc(s.n)} <span class="n1">${code(s.c)}</span></span>`).join('')}</div>`:'<div style="color:var(--mu)">ทุกสาขาที่เปิดครบ 7 วันมียอดแล้ว</div>'}
+    <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">นับเฉพาะสาขาในรายชื่อ Store DC ที่เปิดมาแล้วอย่างน้อย 7 วัน · ควรเช็กว่าสาขาได้รับของ/ติดป้ายหรือยัง</div></div></div>`;
+}
+function sameDay(){
+  const m=mdl, N=m.elapsed;
+  const rows=CAMP.filter(c=>!c.live&&c.daily&&c.q).map(c=>{
+    const ds=Object.keys(c.daily).sort(), cut=addD(c.s,N-1);
+    const cum=ds.filter(d=>d<=cut).reduce((a,d)=>a+c.daily[d],0), tot=ds.reduce((a,d)=>a+c.daily[d],0);
+    return {c,cum,p:pc(cum,c.q),tot,tp:pc(tot,c.q),full:diffD(c.s,c.e)+1>=N}}).sort((a,b)=>a.c.s<b.c.s?-1:1);
+  if(!rows.length)return '';
+  const me={cum:m.tot,p:pc(m.tot,QTOT)};
+  const body=rows.map(r=>{const d=me.p-r.p;
+    return `<tr><td class="l"><span style="display:inline-block;width:10px;height:10px;border-radius:2px;background:${r.c.c};margin-right:6px"></span>${esc(r.c.name)}</td><td>${nf(r.c.q)}</td><td>${nf(r.cum)}</td><td>${r.p.toFixed(0)}%</td><td class="${d>=0?'up':'dn'}">${d>=0?'+':''}${d.toFixed(0)} จุด</td><td>${r.tp.toFixed(0)}%</td></tr>`}).join('');
+  return `<div class="card" style="margin-top:12px"><h2>เทียบแคมเปญก่อน ณ วันที่ ${N} ของแคมเปญ<small>% ของ Quota ที่แลกได้ในจำนวนวันเท่ากัน</small></h2>
+   <div class="scroll"><table><tr><th class="l">แคมเปญ</th><th>Quota</th><th>แลกสะสม ณ วันที่ ${N}</th><th>% ของ Quota</th><th>แทนใจ ${me.p.toFixed(0)}% เทียบ</th><th>ผลสุดท้าย (% Quota)</th></tr>
+   ${body}<tr class="tot"><td class="l">แทนใจ ส่งท้ายปี (ตอนนี้)</td><td>${nf(QTOT)}</td><td>${nf(me.cum)}</td><td>${me.p.toFixed(0)}%</td><td>—</td><td>—</td></tr></table></div>
+   <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">นับวันที่ 1 = วันเริ่มแคมเปญนั้น · Quota ของแคมเปญเก่าคือค่าล่าสุดหลังปรับ (บางแคมเปญเพิ่ม Quota ระหว่างทาง ทำให้ % ต่ำกว่าที่เห็นตอนนั้น) · "จุด" = ผลต่างเปอร์เซ็นต์ · ขนาด Quota ต่างกันมาก ใช้ดูจังหวะการแลกมากกว่าเทียบยอดตรง ๆ</div></div>`;
+}
+
 function product(){
   const m=mdl, pp=Math.min(100,PLAND*m.elapsed/QTOT*100);
   let rows='';
@@ -341,7 +401,7 @@ function product(){
   const head=ds.map(d=>`<th>${fd(d)}</th>`).join('');
   const body=SKUS.map((s,i)=>`<tr><td class="l">${s.n}</td>${ds.map(d=>`<td>${m.prod[d][i]||'-'}</td>`).join('')}<td><b>${nf(m.cum[i])}</b></td></tr>`).join('');
   const totr=`<tr class="tot"><td class="l">รวม</td>${ds.map(d=>`<td>${nf(m.dayTot(d))}</td>`).join('')}<td>${nf(m.tot)}</td></tr>`;
-  return `<div class="card"><h2>สถานะรายสินค้า<small>แผนสะสม ณ วันนี้ = ${pp.toFixed(0)}% ของ Quota</small></h2>
+  return quotaProj()+`<div class="card" style="margin-top:12px"><h2>สถานะรายสินค้า<small>แผนสะสม ณ วันนี้ = ${pp.toFixed(0)}% ของ Quota</small></h2>
    <div class="scroll"><table><tr><th class="l">สินค้า</th><th>Quota</th><th>แลกแล้ว</th><th>Quota คงเหลือ</th><th>% แลก</th><th>เฉลี่ย 7 วัน</th><th>แผน/วัน</th><th>คาดหมด</th><th class="l">สถานะ</th></tr>${rows}</table></div>
    <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">Quota คงเหลือ = Quota − ที่แลกไปแล้ว (ไม่ใช่สต็อกจริงในคลัง/รายสาขา) · "คาดหมด" คำนวณจากค่าเฉลี่ย 7 วันล่าสุด เสี่ยงเมื่อหมดก่อนวันที่ ${fd(END)}</div></div>
    <div class="card" style="margin-top:12px"><h2>ยอดแลกรายวันรายสินค้า<small>เหมือนตาราง Tracking ใน Working file</small></h2><div class="scroll"><table><tr><th class="l">สินค้า</th>${head}<th>รวม</th></tr>${body}${totr}</table></div></div>`;
@@ -358,7 +418,7 @@ function filtered(){
 function store(){
   const m=mdl, dates=m.sdays;
   const coh=[0,1,2,3,4].map(k=>{const L=m.st.filter(s=>s.coh===k),T=L.reduce((a,s)=>a+s.T,0);return {k,n:L.length,T,per:L.length&&m.sl?T/L.length/m.sl:0,act:L.filter(s=>s.T>0).length}}).filter(c=>c.n);
-  return `<div class="grid two">
+  return watchStores()+`<div class="grid two" style="margin-top:12px">
    <div class="card"><h2>เทียบอายุร้าน<small>ชิ้น/สาขา/วัน</small></h2><div class="scroll"><table><tr><th class="l">เปิดร้านเมื่อ</th><th>สาขา</th><th>ชิ้นรวม</th><th>ชิ้น/สาขา/วัน</th></tr>${coh.map(c=>`<tr><td class="l">${COH[c.k]}</td><td>${c.n}</td><td>${nf(c.T)}</td><td>${c.per.toFixed(2)}</td></tr>`).join('')}</table></div></div>
    <div class="card"><h2>วิธีอ่าน</h2><div style="color:var(--mu);font-size:16px">ตัวเลขรายสาขานับตั้งแต่ ${dates.length?fd(dates[0]):'—'} (${m.sl} วัน). คลิกแถวเพื่อดูยอดรายวันของสาขา. Δ7 วัน = ยอด 7 วันล่าสุดเทียบ 7 วันก่อนหน้า. สาขาที่ไม่อยู่ใน Store DC (เปิดหลัง 7 พ.ย.) ไม่มีข้อมูล DC และวันเปิด</div></div>
   </div>
