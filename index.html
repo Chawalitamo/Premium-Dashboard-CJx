@@ -12,6 +12,12 @@
 *{box-sizing:border-box}
 body{margin:0;background:var(--bg);color:var(--tx);font-family:"DB Heavent","DB Heavent Med","Sarabun",sans-serif;font-size:18px;line-height:1.35}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.kvbox{margin:10px 0 4px;display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.kv{max-width:100%;max-height:340px;border-radius:12px;border:1px solid var(--line);display:block;cursor:zoom-in;background:#000}
+.kvph{border:1px dashed var(--line);border-radius:12px;padding:18px 22px;color:var(--mu);font-size:16px}
+.kvt{width:34px;height:34px;object-fit:cover;border-radius:6px;vertical-align:middle;margin-right:8px;border:1px solid var(--line)}
+#kvo{position:fixed;inset:0;z-index:60;background:rgba(0,0,0,.88);display:flex;align-items:center;justify-content:center;padding:16px;cursor:zoom-out}
+#kvo img{max-width:96vw;max-height:94vh;border-radius:10px}
 </style>
 </head>
 <body>
@@ -574,7 +580,7 @@ function tlHTML(L){
   let mh='',y=+a.slice(0,4),mo=+a.slice(5,7)-1;
   for(;;){const d=y+'-'+String(mo+1).padStart(2,'0')+'-01'; if(d>z)break; if(d>=a)mh+=`<div class="tmon" style="left:${pos(d)}%">${MON[mo]} ${String(y).slice(2)}</div>`; mo++; if(mo>11){mo=0;y++}}
   const rows=L.map(c=>{const m=met(c),lab=c.r!=null?`แลก ${nf(c.r)}${c.q?' ('+pc(c.r,c.q).toFixed(0)+'%)':''}`:'ยังไม่มียอดจริง';
-    return `<div class="trow${state.cdet===c.id?' sel':''}" data-c="${c.id}"><div class="l"><span class="dot" style="--c:${c.c}"></span><b>${esc(c.name)}</b>${c.inImg?'':'<span class="tg">นอกภาพ Milestone</span>'}${c.ongoing?'<span class="pill ok" style="margin-left:6px">กำลังแลก</span>':''}<br><small>${fdy(c.s)} – ${fdy(c.e)} · ${pd(c)} วัน</small></div>
+    return `<div class="trow${state.cdet===c.id?' sel':''}" data-c="${c.id}"><div class="l"><span class="dot" style="--c:${c.c}"></span>${c.kv?`<img class="kvt" src="${c.kv}" alt="">`:''}<b>${esc(c.name)}</b>${c.inImg?'':'<span class="tg">นอกภาพ Milestone</span>'}${c.ongoing?'<span class="pill ok" style="margin-left:6px">กำลังแลก</span>':''}<br><small>${fdy(c.s)} – ${fdy(c.e)} · ${pd(c)} วัน</small></div>
      <div class="trk"><div class="tbar${m?'':' nodata'}" style="left:${pos(c.s)}%;width:${(pd(c))/span*100}%;background:${c.c}"></div><span class="tlab" style="${pos(c.s)+pd(c)/span*100>78?`right:${100-pos(c.s)}%;margin-right:6px`:`left:${pos(c.s)+pd(c)/span*100}%;margin-left:6px`}">${lab}</span></div></div>`}).join('');
   const td=(TODAY>=a&&TODAY<=z)?`<div class="ttoday" style="left:calc(230px + (100% - 230px) * ${pos(TODAY)/100})" title="วันนี้"></div>`:'';
   return `<div class="tl"><div class="tl-in" style="position:relative"><div class="trow thead"><div class="l"><small>แคมเปญ</small></div><div class="trk">${mh}</div></div>${rows}${td}</div></div>`;
@@ -619,9 +625,17 @@ function camp(){
     <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">ยอดแลกทุกแคมเปญมาจากรายงานยอดขาย Console (Sales by Product, NET) · ตรงกับตาราง Tracking ภายใน 0.2%</div></div>
   </div>`;
 }
+const IS_ADM=()=>typeof isAdm!=='undefined'&&isAdm;
+function kvBlock(c){
+  const adm=IS_ADM();
+  if(!c.kv&&!adm)return '';
+  const btn=adm?`<button data-kvup="${c.id}">${c.kv?'เปลี่ยน':'อัปโหลด'} KV</button>${c.kv?`<button data-kvdel="${c.id}">ลบ KV</button>`:''}`:'';
+  return `<div class="kvbox">${c.kv?`<img class="kv" src="${c.kv}" alt="KV ${esc(c.name)}" title="คลิกเพื่อขยาย">`:`<div class="kvph">ยังไม่มี KV ของแคมเปญนี้</div>`}${btn?`<div style="display:flex;gap:8px">${btn}</div>`:''}</div>`;
+}
 function detail(c,m){
   const sk=c.sk||[];
   return `<h2><span class="dot" style="--c:${c.c}"></span>${esc(c.name)}<small>${fdy(c.s)} – ${fdy(c.e)} · ${pd(c)} วัน</small></h2>
+  ${kvBlock(c)}
   <div class="grid kpis">
    <div class="card k" style="background:var(--card2)"><div class="lab">Quota</div><div class="val">${c.q?nf(c.q):'—'}</div></div>
    <div class="card k" style="background:var(--card2)"><div class="lab">แลกแล้ว</div><div class="val">${c.r!=null?nf(c.r):'—'}</div>${c.r!=null&&c.q?`<div class="bar"><i style="width:${Math.min(100,pc(c.r,c.q))}%"></i></div><div class="note">${pc(c.r,c.q).toFixed(1)}% ของ Quota</div>`:''}</div>
@@ -652,6 +666,9 @@ function drawCamp(){
   if(m){chartBars('cd',m.ds,[m.v],c.q?c.q/pd(c):0,['แลก'],[c.c])}
 }
 function bindCamp(){
+  document.querySelectorAll('[data-kvup]').forEach(b=>b.onclick=e=>{e.stopPropagation();window.kvPick&&window.kvPick(b.dataset.kvup)});
+  document.querySelectorAll('[data-kvdel]').forEach(b=>b.onclick=e=>{e.stopPropagation();window.kvDel&&window.kvDel(b.dataset.kvdel)});
+  document.querySelectorAll('img.kv').forEach(i=>i.onclick=()=>{const o=document.createElement('div');o.id='kvo';o.innerHTML='<img alt="">';o.firstChild.src=i.src;o.onclick=()=>o.remove();document.body.appendChild(o)});
   document.querySelectorAll('#view [data-c]').forEach(r=>r.onclick=()=>{state.cdet=r.dataset.c;render();const e=$('#cdet');if(e)e.scrollIntoView({behavior:'smooth',block:'nearest'})});
 }
 
@@ -676,6 +693,28 @@ async function loadAll(){
   const nd={};(d.data||[]).forEach(r=>{if(r.data&&r.data.d)nd[r.data.d]=r.data});
   for(const k in days){if(!nd[k]&&days[k]._local)nd[k]=days[k]}
   days=nd;window._ready=true;render()}
+async function loadDaily(){
+  const d=await sb.from('daily').select('d,data');if(d.error)throw d.error;
+  const nd={};(d.data||[]).forEach(r=>{if(r.data&&r.data.d)nd[r.data.d]=r.data});
+  for(const k in days){if(!nd[k]&&days[k]._local)nd[k]=days[k]}
+  days=nd;render()}
+function kvResize(file){return new Promise((res,rej)=>{const img=new Image(),u=URL.createObjectURL(file);
+  img.onload=()=>{let w=Math.min(1000,img.width),q=.82,out='';
+    for(let k=0;k<6;k++){const c=document.createElement('canvas');c.width=w;c.height=Math.round(img.height*w/img.width);
+      const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);x.drawImage(img,0,0,c.width,c.height);
+      out=c.toDataURL('image/jpeg',q);if(out.length<=200000)break;q=Math.max(.5,q-.1);w=Math.round(w*.85)}
+    URL.revokeObjectURL(u);out.length<=260000?res(out):rej(new Error('รูปใหญ่เกินไป'))};
+  img.onerror=()=>rej(new Error('อ่านรูปไม่ได้'));img.src=u})}
+async function kvSave(id,kv){const i=CAMP.findIndex(c=>c.id===id);if(i<0)return;
+  const data=Object.assign({},CAMP[i]);if(kv)data.kv=kv;else delete data.kv;
+  const {error}=await sb.from('campaigns').upsert({id,sort:i,data,updated_at:new Date().toISOString()});if(error)throw error;
+  CAMP[i]=data;render()}
+window.kvPick=id=>{const f=document.createElement('input');f.type='file';f.accept='image/*';
+  f.onchange=async()=>{const file=f.files[0];if(!file)return;const m=$('#st-last');
+    try{m.textContent='กำลังอัปโหลด KV…';await kvSave(id,await kvResize(file));m.textContent='บันทึก KV แล้ว'}
+    catch(e){m.textContent='อัปโหลด KV ไม่ได้: '+(e&&e.message||e)}};f.click()};
+window.kvDel=async id=>{if(!confirm('ลบ KV ของแคมเปญนี้?'))return;
+  try{await kvSave(id,null);$('#st-last').textContent='ลบ KV แล้ว'}catch(e){$('#st-last').textContent='ลบ KV ไม่ได้: '+(e&&e.message||e)}};
 async function enter(session){
   me=session.user;
   if(!okMail(me.email)){await sb.auth.signOut();me=null;$('#login').hidden=false;lmsg('อนุญาตเฉพาะอีเมลบริษัท');return}
@@ -683,7 +722,7 @@ async function enter(session){
   try{
     const r=await sb.rpc('is_admin');isAdm=r.data===true;$('#btn-imp').hidden=!isAdm;
     await loadAll();
-    if(!live){live=true;sb.channel('daily-live').on('postgres_changes',{event:'*',schema:'public',table:'daily'},()=>loadAll().catch(()=>{})).subscribe()}
+    if(!live){live=true;sb.channel('daily-live').on('postgres_changes',{event:'*',schema:'public',table:'daily'},()=>loadDaily().catch(()=>{})).subscribe()}
   }catch(e){$('#st-last').textContent='โหลดข้อมูลไม่ได้: '+(e&&e.message||e)}
 }
 $('#f-in').onsubmit=async e=>{e.preventDefault();lmsg('');
@@ -707,7 +746,7 @@ $('#imp').onchange=async e=>{
   try{
     for(const f of e.target.files){const j=JSON.parse(await f.text());
       if(Array.isArray(j)){
-        const rows=j.map((c,i)=>({id:c.id,sort:i,data:c,updated_at:new Date().toISOString()}));
+        const rows=j.map((c,i)=>{const o=CAMP.find(x=>x.id===c.id);return {id:c.id,sort:i,data:(o&&o.kv&&!c.kv)?Object.assign({},c,{kv:o.kv}):c,updated_at:new Date().toISOString()}});
         const {error}=await sb.from('campaigns').upsert(rows);if(error)throw error;out.push('แคมเปญ '+rows.length)}
       else if(j&&j.M){
         const {error}=await sb.from('master').upsert({id:1,data:j,updated_at:new Date().toISOString()});if(error)throw error;out.push('master สาขา')}
