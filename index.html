@@ -727,6 +727,18 @@ function drawCamp(){
   const c=L.find(c=>c.id===state.cdet), m=c&&met(c);
   if(m){chartBars('cd',m.ds,[m.v],c.q?c.q/pd(c):0,['แลก'],[c.c])}
 }
+function cmpChart(s,ds,avg,isOpen){
+  const W=476,H=150,l=26,r=6,tp=10,b=20,n=ds.length;
+  const mx=Math.max(1,...ds.map(d=>Math.max(s.by[d]||0,avg[d]||0)));const top=Math.ceil(mx);
+  const bw=(W-l-r)/n,y=v=>tp+(H-tp-b)*(1-v/top),cx=i=>l+bw*(i+.5);
+  let g=`<svg viewBox="0 0 ${W} ${H}" style="width:100%;height:auto" role="img" aria-label="ยอดแลกรายวันเทียบค่าเฉลี่ยทุกสาขา">`;
+  [0,top].forEach(v=>{g+=`<line x1="${l}" x2="${W-r}" y1="${y(v)}" y2="${y(v)}" stroke="#3d2f29"/><text x="${l-4}" y="${y(v)+4}" text-anchor="end" font-size="11" fill="#b9a99b">${v}</text>`});
+  ds.forEach((d,i)=>{const v=s.by[d]||0,h=(H-tp-b)*v/top;
+    if(isOpen(s,d))g+=`<rect x="${(l+bw*i+bw*.18).toFixed(1)}" y="${(y(0)-h).toFixed(1)}" width="${(bw*.64).toFixed(1)}" height="${Math.max(h,v?1:0).toFixed(1)}" fill="#ffe14a"><title>${fd(d)}: ${v} ชิ้น (เฉลี่ย ${avg[d].toFixed(2)})</title></rect>`;
+    if(i%Math.ceil(n/6)===0)g+=`<text x="${cx(i)}" y="${H-5}" text-anchor="middle" font-size="11" fill="#b9a99b">${fd(d)}</text>`});
+  g+=`<path d="${ds.map((d,i)=>(i?'L':'M')+cx(i).toFixed(1)+','+y(avg[d]).toFixed(1)).join('')}" fill="none" stroke="#7ea6ff" stroke-width="2"/></svg>`;
+  return g+`<div style="font-size:14px;color:var(--mu);margin-top:2px"><span style="color:#ffe14a">■</span> สาขานี้ &nbsp; <span style="color:#7ea6ff">━</span> เฉลี่ยทุกสาขา</div>`;
+}
 document.addEventListener('click',e=>{const a=e.target.closest?e.target.closest('[data-sd]'):null;
   if(a&&mdl){const s=mdl.st.find(x=>x.c===a.dataset.sd);if(!s)return;const m=mdl,ds=m.sdays;
     const o=document.createElement('div');o.id='sdm';
@@ -738,7 +750,7 @@ document.addEventListener('click',e=>{const a=e.target.closest?e.target.closest(
     o.innerHTML=`<div class="box"><h3>${esc(s.n)} <span class="n1">${s.c.replace(/^CJX0{0,2}/,'T')}</span></h3>
      <div style="color:var(--mu);font-size:16px;margin-bottom:8px">${s.dc?'DC'+s.dc+' · ':''}${s.o?'เปิด '+fd(s.o)+' '+s.o.slice(2,4)+' · ':''}รวม ${nf(s.T)} ชิ้น · มีการแลก ${s.act} จาก ${m.sl} วัน</div>
      <div style="display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap"><div class="card k" style="background:var(--card2);flex:1;min-width:120px"><div class="lab">สาขานี้ (ชิ้น/วัน)</div><div class="val">${myR.toFixed(2)}</div></div><div class="card k" style="background:var(--card2);flex:1;min-width:120px"><div class="lab">เฉลี่ยทุกสาขา (${m.st.length})</div><div class="val">${avR.toFixed(2)}</div></div><div class="card k" style="background:var(--card2);flex:1;min-width:120px"><div class="lab">เทียบค่าเฉลี่ย</div><div class="val ${df>=0?'up':'dn'}">${df>=0?'+':''}${df.toFixed(0)}%</div></div></div>
-     ${spark(s.by,ds)}<div class="scroll" style="max-height:42vh;margin-top:8px"><table><tr><th class="l">วันที่</th><th>สาขานี้</th><th>เฉลี่ยทุกสาขา</th><th></th></tr>${rows}</table></div>
+     ${cmpChart(s,ds,avg,isOpen)}<div class="scroll" style="max-height:42vh;margin-top:8px"><table><tr><th class="l">วันที่</th><th>สาขานี้</th><th>เฉลี่ยทุกสาขา</th><th></th></tr>${rows}</table></div>
      <div style="text-align:right;margin-top:12px"><button class="pri" id="sdx">ปิด</button></div></div>`;
     o.onclick=ev=>{if(ev.target===o||ev.target.id==='sdx')o.remove()};document.body.appendChild(o);return}
   const q=e.target.closest?e.target.closest('[data-qedit],[data-cqe],[data-cqt]'):null;if(!q)return;
