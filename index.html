@@ -730,10 +730,15 @@ function drawCamp(){
 document.addEventListener('click',e=>{const a=e.target.closest?e.target.closest('[data-sd]'):null;
   if(a&&mdl){const s=mdl.st.find(x=>x.c===a.dataset.sd);if(!s)return;const m=mdl,ds=m.sdays;
     const o=document.createElement('div');o.id='sdm';
-    const rows=ds.slice().reverse().map(d=>{const v=s.by[d]||0;return `<tr><td class="l">${fdy(d)}</td><td style="${v?'':'color:var(--mu)'}">${v}</td></tr>`}).join('');
+    const isOpen=(x,d)=>!x.o||x.o<=d;
+    const avg={};let sumT=0,sumD=0,myD=0;
+    ds.forEach(d=>{const L=m.st.filter(x=>isOpen(x,d));const tot=L.reduce((a,x)=>a+(x.by[d]||0),0);avg[d]=L.length?tot/L.length:0;sumT+=tot;sumD+=L.length;if(isOpen(s,d))myD++});
+    const myR=myD?s.T/myD:0,avR=sumD?sumT/sumD:0,df=avR?(myR-avR)/avR*100:0;
+    const rows=ds.slice().reverse().map(d=>{const v=s.by[d]||0,a=avg[d],up=v>=a;return `<tr><td class="l">${fdy(d)}</td><td style="${v?'':'color:var(--mu)'}">${v}</td><td style="color:var(--mu)">${a.toFixed(2)}</td><td class="${isOpen(s,d)?(up?'up':'dn'):''}">${isOpen(s,d)?(up?'▲':'▼'):'—'}</td></tr>`}).join('');
     o.innerHTML=`<div class="box"><h3>${esc(s.n)} <span class="n1">${s.c.replace(/^CJX0{0,2}/,'T')}</span></h3>
-     <div style="color:var(--mu);font-size:16px;margin-bottom:8px">${s.dc?'DC'+s.dc+' · ':''}${s.o?'เปิด '+fd(s.o)+' '+s.o.slice(2,4)+' · ':''}รวม ${nf(s.T)} ชิ้น · มีการแลก ${s.act} จาก ${m.sl} วัน · ${s.per.toFixed(2)} ชิ้น/วัน</div>
-     ${spark(s.by,ds)}<div class="scroll" style="max-height:42vh;margin-top:8px"><table><tr><th class="l">วันที่</th><th>ชิ้น</th></tr>${rows}</table></div>
+     <div style="color:var(--mu);font-size:16px;margin-bottom:8px">${s.dc?'DC'+s.dc+' · ':''}${s.o?'เปิด '+fd(s.o)+' '+s.o.slice(2,4)+' · ':''}รวม ${nf(s.T)} ชิ้น · มีการแลก ${s.act} จาก ${m.sl} วัน</div>
+     <div style="display:flex;gap:10px;margin-bottom:8px;flex-wrap:wrap"><div class="card k" style="background:var(--card2);flex:1;min-width:120px"><div class="lab">สาขานี้ (ชิ้น/วัน)</div><div class="val">${myR.toFixed(2)}</div></div><div class="card k" style="background:var(--card2);flex:1;min-width:120px"><div class="lab">เฉลี่ยทุกสาขา (${m.st.length})</div><div class="val">${avR.toFixed(2)}</div></div><div class="card k" style="background:var(--card2);flex:1;min-width:120px"><div class="lab">เทียบค่าเฉลี่ย</div><div class="val ${df>=0?'up':'dn'}">${df>=0?'+':''}${df.toFixed(0)}%</div></div></div>
+     ${spark(s.by,ds)}<div class="scroll" style="max-height:42vh;margin-top:8px"><table><tr><th class="l">วันที่</th><th>สาขานี้</th><th>เฉลี่ยทุกสาขา</th><th></th></tr>${rows}</table></div>
      <div style="text-align:right;margin-top:12px"><button class="pri" id="sdx">ปิด</button></div></div>`;
     o.onclick=ev=>{if(ev.target===o||ev.target.id==='sdx')o.remove()};document.body.appendChild(o);return}
   const q=e.target.closest?e.target.closest('[data-qedit],[data-cqe],[data-cqt]'):null;if(!q)return;
