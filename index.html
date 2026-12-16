@@ -814,15 +814,16 @@ window.cqEdit=(id,j)=>{
   const c=CAMP[ci],isTot=j<0,k=isTot?null:(c.sk||[])[j];if(!isTot&&!k)return;
   const cur=Number.isFinite(isTot?c.q:k.q)?(isTot?c.q:k.q):0;
   const name=c.name+' › '+(isTot?'Quota รวม':k.n);
-  const note=' · เป้า Cash-in ไม่เปลี่ยนอัตโนมัติ';
+  const cashOf=sk=>sk.reduce((a,s)=>a+(s.q||0)*(s.p||0),0);
+  const mM=n=>(n/1e6).toFixed(3)+'M';
   qDialog({name,cur,price:isTot?0:k.p,
     hint:v=>{
-      if(isTot)return 'Quota รวม '+nf(cur)+' → '+nf(v)+' ชิ้น'+(c.r!=null&&v?' · แลกแล้ว '+pc(c.r,v).toFixed(1)+'% ของ Quota':'')+note;
+      if(isTot)return 'Quota รวม '+nf(cur)+' → '+nf(v)+' ชิ้น'+(c.r!=null&&v?' · แลกแล้ว '+pc(c.r,v).toFixed(1)+'% ของ Quota':'')+' · เป้า Cash-in ไม่เปลี่ยนอัตโนมัติ';
       const nt=c.sk.reduce((a,s,x)=>a+(x===j?v:(s.q||0)),0);
-      return 'Quota รวมแคมเปญ '+nf(c.q||0)+' → '+nf(nt)+' ชิ้น'+(k.r!=null&&v?' · แลกแล้ว '+pc(k.r,v).toFixed(0)+'% ของสินค้านี้':'')+note},
+      return 'Quota รวมแคมเปญ '+nf(c.q||0)+' → '+nf(nt)+' ชิ้น'+(k.r!=null&&v?' · แลกแล้ว '+pc(k.r,v).toFixed(0)+'% ของสินค้านี้':'')+(c.cashAuto?' · เป้า Cash-in '+nf(c.cashT||0)+' → '+nf(cashOf(c.sk.map((s,x)=>x===j?Object.assign({},s,{q:v}):s)))+' บาท (Quota × ราคา)':' · เป้า Cash-in ไม่เปลี่ยนอัตโนมัติ')},
     save:async v=>{
       const data=Object.assign({},c);data.sk=(c.sk||[]).map(s=>Object.assign({},s));
-      if(isTot)data.q=v;else{data.sk[j].q=v;if(data.sk.every(s=>Number.isFinite(s.q)))data.q=data.sk.reduce((a,s)=>a+s.q,0)}
+      if(isTot)data.q=v;else{data.sk[j].q=v;if(data.sk.every(s=>Number.isFinite(s.q))){data.q=data.sk.reduce((a,s)=>a+s.q,0);if(data.cashAuto)data.cashT=cashOf(data.sk)}}
       const r=await sb.from('campaigns').upsert({id,sort:ci,data,updated_at:new Date().toISOString()});if(r.error)throw r.error;
       await qLog(id+(isTot?':total':':'+j),name,cur,v);CAMP[ci]=data}});
 };
