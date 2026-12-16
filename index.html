@@ -661,18 +661,31 @@ function kvBlock(c){
   const btn=adm?`<button data-kvup="${c.id}">${c.kv?'เปลี่ยน':'อัปโหลด'} KV</button>${c.kv?`<button data-kvdel="${c.id}">ลบ KV</button>`:''}`:'';
   return `<div class="kvbox">${c.kv?`<img class="kv" src="${c.kv}" alt="KV ${esc(c.name)}" title="คลิกเพื่อขยาย">`:`<div class="kvph">ยังไม่มี KV ของแคมเปญนี้</div>`}${btn?`<div style="display:flex;gap:8px">${btn}</div>`:''}</div>`;
 }
+const skNum=c=>!!(c.sk&&c.sk.length&&c.sk.every(k=>Number.isFinite(k.q)));
+function qTot(c){
+  const v=c.q?nf(c.q):'—';
+  if(!IS_ADM())return `<div class="val">${v}</div>`;
+  if(c.id!=='taenjai'&&!skNum(c))return `<div class="val qe" data-cqt="${c.id}" title="คลิกเพื่อแก้ไข Quota">${v} <span class="pen">✎</span></div>`;
+  return `<div class="val">${v}</div><div class="note">รวมจากรายสินค้า — แก้ที่ตาราง "รายสินค้า" ด้านล่าง</div>`;
+}
+function qSk(c,k,j){
+  const v=Number.isFinite(k.q)?nf(k.q):'—';
+  if(!IS_ADM())return `<td>${v}</td>`;
+  const at=c.id==='taenjai'?`data-qedit="${j}"`:`data-cqe="${c.id}|${j}"`;
+  return `<td class="qe" ${at} title="คลิกเพื่อแก้ไข Quota">${v} <span class="pen">✎</span></td>`;
+}
 function detail(c,m){
   const sk=c.sk||[];
   return `<h2><span class="dot" style="--c:${c.c}"></span>${esc(c.name)}<small>${fdy(c.s)} – ${fdy(c.e)} · ${pd(c)} วัน</small></h2>
   ${kvBlock(c)}
   <div class="grid kpis">
-   <div class="card k" style="background:var(--card2)"><div class="lab">Quota</div><div class="val">${c.q?nf(c.q):'—'}</div></div>
+   <div class="card k" style="background:var(--card2)"><div class="lab">Quota</div>${qTot(c)}</div>
    <div class="card k" style="background:var(--card2)"><div class="lab">แลกแล้ว</div><div class="val">${c.r!=null?nf(c.r):'—'}</div>${c.r!=null&&c.q?`<div class="bar"><i style="width:${Math.min(100,pc(c.r,c.q))}%"></i></div><div class="note">${pc(c.r,c.q).toFixed(1)}% ของ Quota</div>`:''}</div>
    <div class="card k" style="background:var(--card2)"><div class="lab">ชิ้น/วัน (เฉลี่ย)${c.st?' · '+nf(c.st)+' สาขา':''}</div><div class="val">${m?nf(m.avg):'—'}</div>${m?`<div class="note">สูงสุด ${nf(m.pkv)} ชิ้น (${fd(m.pk)})</div>`:''}</div>
    <div class="card k" style="background:var(--card2)"><div class="lab">Cash-in (รวม VAT)</div><div class="val">${c.cash!=null?mM(c.cash):'—'}</div>${c.cashT?`<div class="note">เป้า ${mM(c.cashT)}${c.cash!=null?' · '+pc(c.cash,c.cashT).toFixed(0)+'%':''}</div>`:''}${c.cashN?`<div class="note">${esc(c.cashN)}</div>`:''}</div>
   </div>
   ${m?`<h3 style="margin:14px 0 4px;font-size:18px">ยอดแลกรายวัน</h3><div id="cd"></div>`:''}
-  ${sk.length?`<h3 style="margin:14px 0 4px;font-size:18px">รายสินค้า</h3><div style="overflow-x:auto"><table><tr><th class="l">สินค้า</th><th>Quota</th><th>แลกแล้ว</th><th class="l">% Quota</th><th>ราคาเงินสด/ชิ้น</th></tr>${sk.map(k=>`<tr><td class="l">${esc(k.n)}</td><td>${nf(k.q)}</td><td>${k.r!=null?nf(k.r):'—'}</td><td class="l">${k.r!=null?`<span class="pb"><i style="width:${Math.min(100,pc(k.r,k.q))}%"></i></span>${pc(k.r,k.q).toFixed(0)}%`:'—'}</td><td>${k.p?nf(k.p):'—'}</td></tr>`).join('')}</table></div>`:''}
+  ${sk.length?`<h3 style="margin:14px 0 4px;font-size:18px">รายสินค้า</h3><div style="overflow-x:auto"><table><tr><th class="l">สินค้า</th><th>Quota</th><th>แลกแล้ว</th><th class="l">% Quota</th><th>ราคาเงินสด/ชิ้น</th></tr>${sk.map((k,j)=>`<tr><td class="l">${esc(k.n)}</td>${qSk(c,k,j)}<td>${k.r!=null?nf(k.r):'—'}</td><td class="l">${k.r!=null?`<span class="pb"><i style="width:${Math.min(100,pc(k.r,k.q))}%"></i></span>${pc(k.r,k.q).toFixed(0)}%`:'—'}</td><td>${k.p?nf(k.p):'—'}</td></tr>`).join('')}</table></div>`:''}
   <div class="note" style="color:var(--mu);font-size:15px;margin-top:10px">${esc(c.note||'')}${c.ext?` · แลกหลังสิ้นสุดช่วงอีก ${nf(c.ext)} ชิ้น (ถึง ${c.extLast?fdy(c.extLast):'—'}) ไม่รวมในตัวเลขด้านบน`:''}</div>`;
 }
 function chartCmp(id,S,Nm){
@@ -694,7 +707,10 @@ function drawCamp(){
   const c=L.find(c=>c.id===state.cdet), m=c&&met(c);
   if(m){chartBars('cd',m.ds,[m.v],c.q?c.q/pd(c):0,['แลก'],[c.c])}
 }
-document.addEventListener('click',e=>{const c=e.target.closest&&e.target.closest('[data-qedit]');if(c&&window.qEdit)window.qEdit(+c.dataset.qedit)});
+document.addEventListener('click',e=>{const q=e.target.closest?e.target.closest('[data-qedit],[data-cqe],[data-cqt]'):null;if(!q)return;
+  if(q.dataset.qedit!=null&&window.qEdit)window.qEdit(+q.dataset.qedit);
+  else if(q.dataset.cqe!=null&&window.cqEdit){const a=q.dataset.cqe.split('|');window.cqEdit(a[0],+a[1])}
+  else if(q.dataset.cqt!=null&&window.cqEdit)window.cqEdit(q.dataset.cqt,-1)});
 function bindCamp(){
   document.querySelectorAll('[data-kvup]').forEach(b=>b.onclick=e=>{e.stopPropagation();window.kvPick&&window.kvPick(b.dataset.kvup)});
   document.querySelectorAll('[data-kvdel]').forEach(b=>b.onclick=e=>{e.stopPropagation();window.kvDel&&window.kvDel(b.dataset.kvdel)});
@@ -748,45 +764,67 @@ window.kvPick=id=>{const f=document.createElement('input');f.type='file';f.accep
 window.kvDel=async id=>{if(!confirm('ลบ KV ของแคมเปญนี้?'))return;
   try{await kvSave(id,null);$('#st-last').textContent='ลบ KV แล้ว'}catch(e){$('#st-last').textContent='ลบ KV ไม่ได้: '+(e&&e.message||e)}};
 function closeQM(){const o=$('#qm');if(o)o.remove()}
-window.qEdit=i=>{
-  if(!isAdm)return;const k=SKUS[i];closeQM();
+function qDialog(cfg){
+  closeQM();
   const o=document.createElement('div');o.id='qm';document.body.appendChild(o);
   o.onclick=e=>{if(e.target===o)closeQM()};
-  const step1=(val)=>{
-    o.innerHTML=`<div class="box"><h3>แก้ไข Quota</h3><div class="sk">${esc(k.n)} · Quota ปัจจุบัน <b>${nf(k.q)}</b> ชิ้น · ราคา ${k.p} บาท/ชิ้น</div>
-      <input id="qv" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${val==null?k.q:val}">
+  const step1=val=>{
+    o.innerHTML=`<div class="box"><h3>แก้ไข Quota</h3><div class="sk">${esc(cfg.name)} · Quota ปัจจุบัน <b>${nf(cfg.cur)}</b> ชิ้น${cfg.price?' · ราคา '+cfg.price+' บาท/ชิ้น':''}</div>
+      <input id="qv" type="number" min="0" max="1000000" step="1" inputmode="numeric" value="${val==null?cfg.cur:val}">
       <div class="imp" id="qi"></div><div class="msg" id="qe"></div>
       <div class="row"><button id="qc">ยกเลิก</button><button class="pri" id="qs">บันทึก</button></div></div>`;
     const inp=$('#qv'),imp=$('#qi');
-    const upd=()=>{const v=Math.round(+inp.value);if(!Number.isFinite(v)||inp.value==='')return imp.textContent='';
-      const nt=QTOT-k.q+v,nc=CASHT+(v-k.q)*k.p;imp.textContent='Quota รวม '+nf(QTOT)+' → '+nf(nt)+' ชิ้น · เป้า Cash-in '+(CASHT/1e6).toFixed(2)+'M → '+(nc/1e6).toFixed(2)+'M'};
+    const upd=()=>{const v=Math.round(+inp.value);imp.textContent=(!Number.isFinite(v)||inp.value==='')?'':cfg.hint(v)};
     inp.oninput=upd;upd();inp.focus();inp.select();
     $('#qc').onclick=closeQM;
     const go=()=>{const v=+inp.value;
       if(inp.value===''||!Number.isInteger(v)||v<0||v>1000000)return $('#qe').innerHTML='<span class="dn">กรอกจำนวนเต็ม 0 – 1,000,000</span>';
-      if(v===k.q)return $('#qe').innerHTML='<span class="am">ค่าเท่าเดิม ยังไม่ได้เปลี่ยนแปลง</span>';
+      if(v===cfg.cur)return $('#qe').innerHTML='<span class="am">ค่าเท่าเดิม ยังไม่ได้เปลี่ยนแปลง</span>';
       step2(v)};
     $('#qs').onclick=go;inp.onkeydown=e=>{if(e.key==='Enter')go();if(e.key==='Escape')closeQM()};
   };
   const step2=v=>{
-    const d=v-k.q;
+    const d=v-cfg.cur;
     o.innerHTML=`<div class="box"><h3>ยืนยันการบันทึก</h3>
-      <div class="warnb">ยืนยันที่จะบันทึก Quota ใหม่ของ <b>${esc(k.n)}</b><br>จาก <b>${nf(k.q)}</b> เป็น <b>${nf(v)}</b> ชิ้น (${d>0?'+':''}${nf(d)})</div>
-      <div class="imp">ทุกคนที่เปิด Dashboard จะเห็น Quota ใหม่ทันที และระบบบันทึกประวัติผู้แก้ไข</div><div class="msg" id="qe"></div>
+      <div class="warnb">ยืนยันที่จะบันทึก Quota ใหม่ของ <b>${esc(cfg.name)}</b><br>จาก <b>${nf(cfg.cur)}</b> เป็น <b>${nf(v)}</b> ชิ้น (${d>0?'+':''}${nf(d)})</div>
+      <div class="imp">ทุกคนที่เปิด Dashboard จะเห็น Quota ใหม่ (เมื่อรีเฟรชหน้า) และระบบบันทึกประวัติผู้แก้ไข</div><div class="msg" id="qe"></div>
       <div class="row"><button id="qb">กลับไปแก้</button><button class="pri" id="qy">ยืนยันบันทึก</button></div></div>`;
     $('#qb').onclick=()=>step1(v);
     $('#qy').onclick=async()=>{
       const bt=$('#qy');bt.disabled=true;bt.textContent='กำลังบันทึก…';
-      try{
-        const nq={};SKUS.forEach((s,j)=>{nq[s.a]=j===i?v:s.q});
-        const now=new Date().toISOString();
-        let r=await sb.from('settings').upsert({key:'taenjai_quota',data:nq,updated_by:me.email,updated_at:now});if(r.error)throw r.error;
-        r=await sb.from('quota_log').insert({by:me.email,article:k.a,name:k.n,old_q:k.q,new_q:v});
-        if(r.error)console.warn('quota_log',r.error);
-        k.q=v;applyQuota();closeQM();render();$('#st-last').textContent='บันทึก Quota ใหม่แล้ว: '+k.n+' = '+nf(v);
-      }catch(e){bt.disabled=false;bt.textContent='ยืนยันบันทึก';$('#qe').innerHTML='<span class="dn">บันทึกไม่ได้: '+esc(e&&e.message||e)+'</span>'}};
+      try{await cfg.save(v);closeQM();render();$('#st-last').textContent='บันทึก Quota ใหม่แล้ว: '+cfg.name+' = '+nf(v)}
+      catch(e){bt.disabled=false;bt.textContent='ยืนยันบันทึก';$('#qe').innerHTML='<span class="dn">บันทึกไม่ได้: '+esc(e&&e.message||e)+'</span>'}};
   };
   step1();
+}
+async function qLog(article,name,oldQ,newQ){
+  const r=await sb.from('quota_log').insert({by:me.email,article,name,old_q:oldQ,new_q:newQ});
+  if(r.error)console.warn('quota_log',r.error)}
+window.qEdit=i=>{
+  if(!isAdm)return;const k=SKUS[i];
+  qDialog({name:'แทนใจ › '+k.n,cur:k.q,price:k.p,
+    hint:v=>{const nt=QTOT-k.q+v,nc=CASHT+(v-k.q)*k.p;return 'Quota รวม '+nf(QTOT)+' → '+nf(nt)+' ชิ้น · เป้า Cash-in '+(CASHT/1e6).toFixed(2)+'M → '+(nc/1e6).toFixed(2)+'M'},
+    save:async v=>{
+      const nq={};SKUS.forEach((s,j)=>{nq[s.a]=j===i?v:s.q});
+      const r=await sb.from('settings').upsert({key:'taenjai_quota',data:nq,updated_by:me.email,updated_at:new Date().toISOString()});if(r.error)throw r.error;
+      await qLog(k.a,'แทนใจ › '+k.n,k.q,v);k.q=v;applyQuota()}});
+};
+window.cqEdit=(id,j)=>{
+  if(!isAdm)return;const ci=CAMP.findIndex(c=>c.id===id);if(ci<0)return;
+  const c=CAMP[ci],isTot=j<0,k=isTot?null:(c.sk||[])[j];if(!isTot&&!k)return;
+  const cur=Number.isFinite(isTot?c.q:k.q)?(isTot?c.q:k.q):0;
+  const name=c.name+' › '+(isTot?'Quota รวม':k.n);
+  const note=' · เป้า Cash-in ไม่เปลี่ยนอัตโนมัติ';
+  qDialog({name,cur,price:isTot?0:k.p,
+    hint:v=>{
+      if(isTot)return 'Quota รวม '+nf(cur)+' → '+nf(v)+' ชิ้น'+(c.r!=null&&v?' · แลกแล้ว '+pc(c.r,v).toFixed(1)+'% ของ Quota':'')+note;
+      const nt=c.sk.reduce((a,s,x)=>a+(x===j?v:(s.q||0)),0);
+      return 'Quota รวมแคมเปญ '+nf(c.q||0)+' → '+nf(nt)+' ชิ้น'+(k.r!=null&&v?' · แลกแล้ว '+pc(k.r,v).toFixed(0)+'% ของสินค้านี้':'')+note},
+    save:async v=>{
+      const data=Object.assign({},c);data.sk=(c.sk||[]).map(s=>Object.assign({},s));
+      if(isTot)data.q=v;else{data.sk[j].q=v;if(data.sk.every(s=>Number.isFinite(s.q)))data.q=data.sk.reduce((a,s)=>a+s.q,0)}
+      const r=await sb.from('campaigns').upsert({id,sort:ci,data,updated_at:new Date().toISOString()});if(r.error)throw r.error;
+      await qLog(id+(isTot?':total':':'+j),name,cur,v);CAMP[ci]=data}});
 };
 async function enter(session){
   me=session.user;
