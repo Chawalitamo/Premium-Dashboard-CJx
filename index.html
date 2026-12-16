@@ -82,6 +82,9 @@ input,select{font:inherit;font-size:16px;background:var(--card2);color:var(--tx)
 .empty{padding:40px;text-align:center;color:var(--mu)}
 .up-panel{border:2px dashed var(--y);background:var(--card);border-radius:12px;padding:14px 16px;margin-bottom:14px}
 .up-panel p{margin:4px 0;color:var(--mu);font-size:16px}
+.up-panel.drop{background:var(--card2);border-style:solid;box-shadow:0 0 0 3px rgba(255,220,0,.35)}
+.dz{margin:8px 0;border:2px dashed var(--line);border-radius:10px;padding:16px;text-align:center;color:var(--mu);font-size:17px}
+.up-panel.drop .dz{border-color:var(--y);color:var(--y)}
 .msg{margin-top:8px;font-size:16px}
 .foot{color:var(--mu);font-size:14px;margin-top:20px;line-height:1.5}
 .foot b{color:var(--tx)}
@@ -118,7 +121,7 @@ input,select{font:inherit;font-size:16px;background:var(--card2);color:var(--tx)
   <b>อัปโหลดไฟล์ Member Reward Transaction Report (.xlsx)</b>
   <p>เลือกได้หลายไฟล์ ระบบอ่านเฉพาะ วันที่ · รหัสสาขา · ชื่อสาขา · รหัสสินค้า · จำนวน แล้วสรุปเป็นยอดต่อสาขาต่อวัน ชื่อ เบอร์โทร และ Member ID ของลูกค้าไม่ถูกบันทึก</p>
   <p>วันที่ซ้ำกับที่มีอยู่จะถูกแทนที่ด้วยไฟล์ใหม่ ยกเว้นไฟล์ใหม่มียอดน้อยกว่า (กันรายงานที่ดึงไม่ครบวัน)</p>
-  <input type="file" id="file" accept=".xlsx,.xls" multiple>
+  <div class="dz">ลากไฟล์ .xlsx มาวางตรงนี้ หรือ <label class="btn" style="display:inline-block;cursor:pointer">เลือกไฟล์<input type="file" id="file" accept=".xlsx,.xls" multiple hidden></label></div>
   <div class="msg" id="up-msg"></div>
   <div style="margin-top:8px"><button class="pri" id="btn-save" disabled>บันทึกลง Dashboard</button> <button id="btn-cancel">ปิด</button></div>
 </div>
@@ -503,6 +506,17 @@ document.addEventListener('mousemove',showTip);document.addEventListener('click'
 
 /* ---------- upload ---------- */
 $('#btn-up').onclick=()=>{$('#up').hidden=!$('#up').hidden};
+/* drag & drop: drop .xlsx anywhere on the page (panel opens automatically) */
+(()=>{const up=$('#up'),f=$('#file');
+  const hasFiles=e=>e.dataTransfer&&Array.from(e.dataTransfer.types||[]).includes('Files');
+  window.addEventListener('dragenter',e=>{if(!hasFiles(e))return;e.preventDefault();up.hidden=false;up.classList.add('drop')});
+  window.addEventListener('dragover',e=>{if(!hasFiles(e))return;e.preventDefault();e.dataTransfer.dropEffect='copy'});
+  window.addEventListener('dragleave',e=>{if(e.relatedTarget===null)up.classList.remove('drop')});
+  window.addEventListener('drop',e=>{if(!hasFiles(e))return;e.preventDefault();up.classList.remove('drop');up.hidden=false;
+    const fs=Array.from(e.dataTransfer.files).filter(x=>/\.xlsx?$/i.test(x.name));
+    if(!fs.length){$('#up-msg').innerHTML='<span class="dn">รองรับเฉพาะไฟล์ .xlsx / .xls</span>';return}
+    const dt=new DataTransfer();fs.forEach(x=>dt.items.add(x));f.files=dt.files;f.dispatchEvent(new Event('change'))});
+})();
 $('#btn-cancel').onclick=()=>{$('#up').hidden=true;pending=null;$('#btn-save').disabled=true;$('#up-msg').textContent='';$('#file').value=''};
 function pdate(v){
   if(v instanceof Date)return v.toISOString().slice(0,10);
