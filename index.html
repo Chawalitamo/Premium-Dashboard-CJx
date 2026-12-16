@@ -391,6 +391,21 @@ function watchStores(){
     ${zero.length?`<div style="display:flex;flex-wrap:wrap;gap:6px">${zero.map(s=>`<span class="chip">${esc(s.n)} <span class="n1">${code(s.c)}</span></span>`).join('')}</div>`:'<div style="color:var(--mu)">ทุกสาขาที่เปิดครบ 7 วันมียอดแล้ว</div>'}
     <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">นับเฉพาะสาขาในรายชื่อ Store DC ที่เปิดมาแล้วอย่างน้อย 7 วัน · ควรเช็กว่าสาขาได้รับของ/ติดป้ายหรือยัง</div></div></div>`;
 }
+function rankStores(){
+  const m=mdl, first=m.sdays[0]; if(!first)return '';
+  const code=c=>c.replace(/^CJX0{0,2}/,'T');
+  const od=s=>(s.o&&s.o>first)?diffD(s.o,m.last)+1:m.sl;
+  const top=m.st.filter(s=>s.T>0).map(s=>Object.assign({},s,{rate:s.T/Math.max(1,od(s))})).sort((a,b)=>b.T-a.T||b.rate-a.rate).slice(0,10);
+  const bot=m.st.filter(s=>s.dc>0&&od(s)>=7).map(s=>Object.assign({},s,{rate:s.T/od(s)})).sort((a,b)=>a.rate-b.rate||a.T-b.T).slice(0,10);
+  const row=(s,i)=>{const d=s.q7?(s.l7-s.q7)/s.q7*100:null;
+    return `<tr><td class="n1">${i+1}</td><td class="l">${esc(s.n)} <span class="n1">${code(s.c)}</span></td><td>${s.dc?'DC'+s.dc:'—'}</td><td>${s.o?fd(s.o)+' '+s.o.slice(2,4):'—'}</td><td>${nf(s.T)}</td><td>${s.rate.toFixed(2)}</td><td>${s.l7}</td><td class="${d==null?'':d>=0?'up':'dn'}">${d==null?'—':(d>=0?'+':'')+d.toFixed(0)+'%'}</td></tr>`};
+  const tbl=L=>`<div class="scroll"><table><tr><th class="l">#</th><th class="l">สาขา</th><th>DC</th><th>เปิดร้าน</th><th>รวมชิ้น</th><th>ชิ้น/วัน</th><th>7 วันล่าสุด</th><th>Δ7 วัน</th></tr>${L.map(row).join('')}</table></div>`;
+  return `<div class="grid two" style="margin-top:12px">
+   <div class="card"><h2>Top 10 สาขา<small>แลกรวมสูงสุด</small></h2>${top.length?tbl(top):'<div style="color:var(--mu)">ยังไม่มีข้อมูล</div>'}
+    <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">เรียงตามจำนวนชิ้นรวมตั้งแต่ ${fd(first)} · ชิ้น/วัน คิดจากจำนวนวันที่สาขาเปิดในช่วงนี้</div></div>
+   <div class="card"><h2>Bottom 10 สาขา<small>ชิ้น/วันต่ำสุด</small></h2>${bot.length?tbl(bot):'<div style="color:var(--mu)">ยังไม่มีข้อมูล</div>'}
+    <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">เรียงตามชิ้น/วัน (เพื่อไม่ให้สาขาใหม่เสียเปรียบ) · เฉพาะสาขาในรายชื่อ Store DC ที่เปิดมาแล้วอย่างน้อย 7 วัน รวมสาขาที่ยังไม่มียอด</div></div></div>`;
+}
 function sameDay(){
   const m=mdl, N=m.elapsed;
   const rows=CAMP.filter(c=>!c.live&&c.daily&&c.q).map(c=>{
@@ -440,7 +455,7 @@ function filtered(){
 function store(){
   const m=mdl, dates=m.sdays;
   const coh=[0,1,2,3,4].map(k=>{const L=m.st.filter(s=>s.coh===k),T=L.reduce((a,s)=>a+s.T,0);return {k,n:L.length,T,per:L.length&&m.sl?T/L.length/m.sl:0,act:L.filter(s=>s.T>0).length}}).filter(c=>c.n);
-  return watchStores()+`<div class="grid two" style="margin-top:12px">
+  return watchStores()+rankStores()+`<div class="grid two" style="margin-top:12px">
    <div class="card"><h2>เทียบอายุร้าน<small>ชิ้น/สาขา/วัน</small></h2><div class="scroll"><table><tr><th class="l">เปิดร้านเมื่อ</th><th>สาขา</th><th>ชิ้นรวม</th><th>ชิ้น/สาขา/วัน</th></tr>${coh.map(c=>`<tr><td class="l">${COH[c.k]}</td><td>${c.n}</td><td>${nf(c.T)}</td><td>${c.per.toFixed(2)}</td></tr>`).join('')}</table></div></div>
    <div class="card"><h2>วิธีอ่าน</h2><div style="color:var(--mu);font-size:16px">ตัวเลขรายสาขานับตั้งแต่ ${dates.length?fd(dates[0]):'—'} (${m.sl} วัน). คลิกแถวเพื่อดูยอดรายวันของสาขา. Δ7 วัน = ยอด 7 วันล่าสุดเทียบ 7 วันก่อนหน้า. สาขาที่ไม่อยู่ใน Store DC (เปิดหลัง 7 พ.ย.) ไม่มีข้อมูล DC และวันเปิด</div></div>
   </div>
