@@ -15,6 +15,11 @@ body{margin:0;background:var(--bg);color:var(--tx);font-family:"DB Heavent","DB 
 .qe{cursor:pointer;background:rgba(255,220,0,.07);transition:background .15s}
 .qe:hover{background:rgba(255,220,0,.22);outline:1px solid var(--y)}
 .qe .pen{color:var(--y);font-size:14px;margin-left:2px}
+a.sl{cursor:pointer;text-decoration:underline dotted var(--mu);text-underline-offset:3px}
+a.sl:hover{color:var(--y);text-decoration-color:var(--y)}
+#sdm{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px}
+#sdm .box{width:100%;max-width:520px;max-height:88vh;overflow:auto;background:var(--card);border:2px solid var(--y);border-radius:14px;padding:18px 22px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
+#sdm h3{margin:0 0 2px;font-size:22px}
 #qm{position:fixed;inset:0;z-index:70;background:rgba(0,0,0,.7);display:flex;align-items:center;justify-content:center;padding:16px}
 #qm .box{width:100%;max-width:440px;background:var(--card);border:2px solid var(--y);border-radius:14px;padding:20px 22px;box-shadow:0 10px 40px rgba(0,0,0,.6)}
 #qm h3{margin:0 0 4px;font-size:22px}
@@ -383,7 +388,7 @@ function watchStores(){
   const zero=info.filter(s=>s.T===0).sort((a,b)=>a.n.localeCompare(b.n));
   const low=info.filter(s=>s.T>0&&peer[s.coh]>0&&s.rate<peer[s.coh]*.5).map(s=>Object.assign(s,{pr:s.rate/peer[s.coh]})).sort((a,b)=>a.pr-b.pr);
   const code=c=>c.replace(/^CJX0{0,2}/,'T');
-  const lowRows=low.slice(0,15).map(s=>`<tr><td class="l">${esc(s.n)} <span class="n1">${code(s.c)}</span></td><td>${esc(COH[s.coh])}</td><td>${nf(s.T)}</td><td>${s.rate.toFixed(2)}</td><td>${peer[s.coh].toFixed(2)}</td><td class="dn">${(s.pr*100).toFixed(0)}%</td></tr>`).join('');
+  const lowRows=low.slice(0,15).map(s=>`<tr><td class="l"><a class="sl" data-sd="${s.c}" title="คลิกเพื่อดูยอดรายวัน">${esc(s.n)}</a> <span class="n1">${code(s.c)}</span></td><td>${esc(COH[s.coh])}</td><td>${nf(s.T)}</td><td>${s.rate.toFixed(2)}</td><td>${peer[s.coh].toFixed(2)}</td><td class="dn">${(s.pr*100).toFixed(0)}%</td></tr>`).join('');
   return `<div class="grid two"><div class="card"><h2>สาขายอดต่ำกว่ากลุ่มเดียวกัน<small>${low.length} สาขา · ต่ำกว่า 50% ของค่ากลาง</small></h2>
     ${low.length?`<div class="scroll"><table><tr><th class="l">สาขา</th><th class="l">อายุร้าน</th><th>รวมชิ้น</th><th>ชิ้น/วัน</th><th>ค่ากลางกลุ่ม</th><th>% ของกลุ่ม</th></tr>${lowRows}</table></div>${low.length>15?`<div class="note" style="color:var(--mu);font-size:15px;margin-top:6px">แสดง 15 จาก ${low.length} สาขา (เรียงจากต่ำสุด)</div>`:''}`:'<div style="color:var(--mu)">ไม่พบสาขาที่ต่ำผิดปกติ</div>'}
     <div class="note" style="color:var(--mu);font-size:15px;margin-top:8px">เทียบชิ้น/สาขา/วันกับค่ากลาง (median) ของสาขาที่อายุร้านกลุ่มเดียวกัน · ไม่รวมสาขาที่เปิดมาไม่ถึง 7 วัน</div></div>
@@ -398,7 +403,7 @@ function rankStores(){
   const top=m.st.filter(s=>s.T>0).map(s=>Object.assign({},s,{rate:s.T/Math.max(1,od(s))})).sort((a,b)=>b.T-a.T||b.rate-a.rate).slice(0,10);
   const bot=m.st.filter(s=>s.dc>0&&od(s)>=7).map(s=>Object.assign({},s,{rate:s.T/od(s)})).sort((a,b)=>a.rate-b.rate||a.T-b.T).slice(0,10);
   const row=(s,i)=>{const d=s.q7?(s.l7-s.q7)/s.q7*100:null;
-    return `<tr><td class="n1">${i+1}</td><td class="l">${esc(s.n)} <span class="n1">${code(s.c)}</span></td><td>${s.dc?'DC'+s.dc:'—'}</td><td>${s.o?fd(s.o)+' '+s.o.slice(2,4):'—'}</td><td>${nf(s.T)}</td><td>${s.rate.toFixed(2)}</td><td>${s.l7}</td><td class="${d==null?'':d>=0?'up':'dn'}">${d==null?'—':(d>=0?'+':'')+d.toFixed(0)+'%'}</td></tr>`};
+    return `<tr><td class="n1">${i+1}</td><td class="l"><a class="sl" data-sd="${s.c}" title="คลิกเพื่อดูยอดรายวัน">${esc(s.n)}</a> <span class="n1">${code(s.c)}</span></td><td>${s.dc?'DC'+s.dc:'—'}</td><td>${s.o?fd(s.o)+' '+s.o.slice(2,4):'—'}</td><td>${nf(s.T)}</td><td>${s.rate.toFixed(2)}</td><td>${s.l7}</td><td class="${d==null?'':d>=0?'up':'dn'}">${d==null?'—':(d>=0?'+':'')+d.toFixed(0)+'%'}</td></tr>`};
   const tbl=L=>`<div class="scroll"><table><tr><th class="l">#</th><th class="l">สาขา</th><th>DC</th><th>เปิดร้าน</th><th>รวมชิ้น</th><th>ชิ้น/วัน</th><th>7 วันล่าสุด</th><th>Δ7 วัน</th></tr>${L.map(row).join('')}</table></div>`;
   return `<div class="grid two" style="margin-top:12px">
    <div class="card"><h2>Top 10 สาขา<small>แลกรวมสูงสุด</small></h2>${top.length?tbl(top):'<div style="color:var(--mu)">ยังไม่มีข้อมูล</div>'}
@@ -722,7 +727,16 @@ function drawCamp(){
   const c=L.find(c=>c.id===state.cdet), m=c&&met(c);
   if(m){chartBars('cd',m.ds,[m.v],c.q?c.q/pd(c):0,['แลก'],[c.c])}
 }
-document.addEventListener('click',e=>{const q=e.target.closest?e.target.closest('[data-qedit],[data-cqe],[data-cqt]'):null;if(!q)return;
+document.addEventListener('click',e=>{const a=e.target.closest?e.target.closest('[data-sd]'):null;
+  if(a&&mdl){const s=mdl.st.find(x=>x.c===a.dataset.sd);if(!s)return;const m=mdl,ds=m.sdays;
+    const o=document.createElement('div');o.id='sdm';
+    const rows=ds.slice().reverse().map(d=>{const v=s.by[d]||0;return `<tr><td class="l">${fdy(d)}</td><td style="${v?'':'color:var(--mu)'}">${v}</td></tr>`}).join('');
+    o.innerHTML=`<div class="box"><h3>${esc(s.n)} <span class="n1">${s.c.replace(/^CJX0{0,2}/,'T')}</span></h3>
+     <div style="color:var(--mu);font-size:16px;margin-bottom:8px">${s.dc?'DC'+s.dc+' · ':''}${s.o?'เปิด '+fd(s.o)+' '+s.o.slice(2,4)+' · ':''}รวม ${nf(s.T)} ชิ้น · มีการแลก ${s.act} จาก ${m.sl} วัน · ${s.per.toFixed(2)} ชิ้น/วัน</div>
+     ${spark(s.by,ds)}<div class="scroll" style="max-height:42vh;margin-top:8px"><table><tr><th class="l">วันที่</th><th>ชิ้น</th></tr>${rows}</table></div>
+     <div style="text-align:right;margin-top:12px"><button class="pri" id="sdx">ปิด</button></div></div>`;
+    o.onclick=ev=>{if(ev.target===o||ev.target.id==='sdx')o.remove()};document.body.appendChild(o);return}
+  const q=e.target.closest?e.target.closest('[data-qedit],[data-cqe],[data-cqt]'):null;if(!q)return;
   if(q.dataset.qedit!=null&&window.qEdit)window.qEdit(+q.dataset.qedit);
   else if(q.dataset.cqe!=null&&window.cqEdit){const a=q.dataset.cqe.split('|');window.cqEdit(a[0],+a[1])}
   else if(q.dataset.cqt!=null&&window.cqEdit)window.cqEdit(q.dataset.cqt,-1)});
