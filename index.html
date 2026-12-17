@@ -219,7 +219,7 @@ const cohOf=o=>!o?4:o<'2026-01-01'?0:o<'2026-07-01'?1:o<'2026-10-01'?2:3;
 let days={}, db=null, state={tab:'camp',cdet:'ann21',sort:'t',dir:-1,q:'',dc:'',coh:'',open:null,all:false}, pending=null, mdl=null;
 
 function build(){
-  const dates=Object.keys(days).sort();
+  const dates=Object.keys(days).filter(d=>d>=START).sort();
   if(!dates.length){mdl=null;return}
   const last=dates[dates.length-1];
   const prod={}; let cum=new Array(8).fill(0), other=0;
@@ -565,7 +565,7 @@ function readFile(file){return file.arrayBuffer().then(buf=>{
   const ix={d:h.indexOf('Created Date'),c:h.indexOf('Store Code'),n:h.indexOf('Store Name'),a:h.indexOf('Article No.'),q:h.indexOf('Redeem Quantity')};
   if(Object.values(ix).some(v=>v<0))throw new Error(file.name+': ไม่ใช่รายงาน Member Reward Transaction Report (หาหัวคอลัมน์ไม่ครบ)');
   const out={};let n=0;
-  for(let i=1;i<rows.length;i++){const r=rows[i];if(!r)continue;const d=pdate(r[ix.d]);if(!d)continue;
+  for(let i=1;i<rows.length;i++){const r=rows[i];if(!r)continue;const d=pdate(r[ix.d]);if(!d||d<START)continue;
     const code=String(r[ix.c]||'').trim();if(!code)continue;const q=Number(r[ix.q])||0;
     const ai=SKUS.findIndex(s=>s.a===String(r[ix.a]).trim());
     const day=out[d]||(out[d]={d,src:'store',s:{},n:{}});
