@@ -605,7 +605,7 @@ $('#btn-save').onclick=async()=>{
 
 function seed(){const m=$('#seed-msg');if(isAdm)$('#imp').click();else if(m)m.textContent='ให้ admin นำเข้าข้อมูลตั้งต้นก่อน'}
 
-const CAMP=[];
+const CAMP=[]; let CS={};
 const TODAY=new Date().toISOString().slice(0,10);
 const pd=c=>diffD(c.s,c.e)+1;
 function campAll(){
@@ -694,6 +694,33 @@ function qSk(c,k,j){
   const at=c.id==='taenjai'?`data-qedit="${j}"`:`data-cqe="${c.id}|${j}"`;
   return `<td class="qe" ${at} title="คลิกเพื่อแก้ไข Quota">${v} <span class="pen">✎</span></td>`;
 }
+function storeBreak(c){
+  const d=CS[c.id],adm=IS_ADM();
+  const btn=adm?`<button data-csup="${c.id}">${d?'อัปโหลดไฟล์ใหม่':'อัปโหลดไฟล์รายสาขา'}</button>`:'';
+  const H='<h3 style="margin:18px 0 4px;font-size:18px">Breakdown รายสาขา</h3>';
+  if(!d)return adm?`${H}<div class="note" style="color:var(--mu);font-size:16px;margin-bottom:8px">ยังไม่มีข้อมูลรายสาขาของแคมเปญนี้ · อัปโหลดรายงาน Member Reward Transaction Report ที่ครอบคลุมช่วงแคมเปญ</div>${btn}`:'';
+  const A=c.alloc||0,red=d.s||{};
+  const info=k=>M[k]?{n:M[k][0],dc:M[k][1],o:M[k][2]}:X[k]?{n:X[k],dc:0,o:''}:{n:(d.n&&d.n[k])||k,dc:0,o:''};
+  const code=k=>k.replace(/^CJX0{0,2}/,'T');
+  const rows=Object.keys(red).map(k=>Object.assign({c:k,red:red[k],rem:A?Math.max(0,A-red[k]):null},info(k)));
+  const row=r=>`<tr><td class="l">${esc(r.n)} <span class="n1">${code(r.c)}</span></td><td>${r.dc?'DC'+r.dc:'—'}</td><td>${nf(r.red)}</td>${A?`<td>${A}</td><td class="${r.rem?'dn':''}">${r.rem}</td>`:''}</tr>`;
+  const th=`<tr><th class="l">สาขา</th><th>DC</th><th>แลกแล้ว</th>${A?'<th>ได้รับ</th><th>คงเหลือ</th>':''}</tr>`;
+  const left=(c.q!=null&&c.r!=null)?c.q-c.r:null;
+  let body='';
+  if(A){
+    const keep=rows.filter(r=>r.rem>0).sort((a,b)=>b.rem-a.rem||a.n.localeCompare(b.n));
+    const sum=keep.reduce((a,r)=>a+r.rem,0);
+    const zero=Object.keys(M).filter(k=>!red[k]&&M[k][1]>0&&(!M[k][2]||M[k][2]<=c.s)).map(k=>Object.assign({c:k,red:0,rem:A},info(k)));
+    body=`<div class="note" style="color:var(--mu);font-size:16px;margin-bottom:6px">ส่งสาขาละ ${A} ชิ้น · สาขาที่แลกแล้ว ${rows.length} สาขา แต่ยังเหลือของ <b>${keep.length}</b> สาขา รวม <b>${nf(sum)}</b> ชิ้น${left!=null?` (Quota − แลกแล้ว = ${nf(left)})`:''}</div>
+     ${keep.length?`<div class="scroll" style="max-height:340px"><table>${th}${keep.map(row).join('')}</table></div>`:'<div style="color:var(--mu)">ไม่มีสาขาที่ยังเหลือของ</div>'}
+     ${zero.length?`<details style="margin-top:8px"><summary style="cursor:pointer;color:var(--y)">สาขาในรายชื่อที่ไม่มียอดแลกเลย ${zero.length} สาขา (ถ้าได้รับของ จะเหลือสาขาละ ${A} ชิ้น)</summary><div class="scroll" style="max-height:300px"><table><tr><th class="l">สาขา</th><th>DC</th><th>เปิดร้าน</th></tr>${zero.map(r=>`<tr><td class="l">${esc(r.n)} <span class="n1">${code(r.c)}</span></td><td>${r.dc?'DC'+r.dc:'—'}</td><td>${r.o?fd(r.o)+' '+r.o.slice(2,4):'—'}</td></tr>`).join('')}</table></div></details>`:''}`;
+  }else{
+    const top=rows.sort((a,b)=>b.red-a.red||a.n.localeCompare(b.n));
+    body=`<div class="note" style="color:var(--mu);font-size:16px;margin-bottom:6px">แลกใน ${rows.length} สาขา · แคมเปญนี้ไม่ได้กำหนดจำนวนที่ส่งต่อสาขา จึงแสดงเฉพาะยอดที่แลก</div><div class="scroll" style="max-height:340px"><table>${th}${top.map(row).join('')}</table></div>`;
+  }
+  const meta=`<div class="note" style="color:var(--mu);font-size:14px;margin-top:6px">ข้อมูลจากไฟล์ ${d.rng?fd(d.rng[0])+' – '+fd(d.rng[1]):''} · ${nf(d.tot||0)} ชิ้น${c.r!=null&&d.tot!==c.r?` (ยอดรวมของแคมเปญ ${nf(c.r)})`:''} · อัปโหลด ${esc(d.by||'')} ${d.upAt?d.upAt.slice(0,10):''}</div>`;
+  return `${H}${body}${meta}${btn?`<div style="margin-top:8px">${btn}</div>`:''}`;
+}
 function detail(c,m){
   const sk=c.sk||[];
   return `<h2><span class="dot" style="--c:${c.c}"></span>${esc(c.name)}<small>${fdy(c.s)} – ${fdy(c.e)} · ${pd(c)} วัน</small></h2>
@@ -706,6 +733,7 @@ function detail(c,m){
   </div>
   ${m?`<h3 style="margin:14px 0 4px;font-size:18px">ยอดแลกรายวัน</h3><div id="cd"></div>`:''}
   ${sk.length?`<h3 style="margin:14px 0 4px;font-size:18px">รายสินค้า</h3><div style="overflow-x:auto"><table><tr><th class="l">สินค้า</th><th>Quota</th><th>แลกแล้ว</th><th class="l">% Quota</th><th>ราคาเงินสด/ชิ้น</th></tr>${sk.map((k,j)=>`<tr><td class="l">${esc(k.n)}</td>${qSk(c,k,j)}<td>${k.r!=null?nf(k.r):'—'}</td><td class="l">${k.r!=null?`<span class="pb"><i style="width:${Math.min(100,pc(k.r,k.q))}%"></i></span>${pc(k.r,k.q).toFixed(0)}%`:'—'}</td><td>${k.p?nf(k.p):'—'}</td></tr>`).join('')}</table></div>`:''}
+  ${storeBreak(c)}
   <div class="note" style="color:var(--mu);font-size:15px;margin-top:10px">${esc(c.note||'')}${c.ext?` · แลกหลังสิ้นสุดช่วงอีก ${nf(c.ext)} ชิ้น (ถึง ${c.extLast?fdy(c.extLast):'—'}) ไม่รวมในตัวเลขด้านบน`:''}</div>`;
 }
 function chartCmp(id,S,Nm){
@@ -739,7 +767,8 @@ function cmpChart(s,ds,avg,isOpen){
   g+=`<path d="${ds.map((d,i)=>(i?'L':'M')+cx(i).toFixed(1)+','+y(avg[d]).toFixed(1)).join('')}" fill="none" stroke="#7ea6ff" stroke-width="2"/></svg>`;
   return g+`<div style="font-size:14px;color:var(--mu);margin-top:2px"><span style="color:#ffe14a">■</span> สาขานี้ &nbsp; <span style="color:#7ea6ff">━</span> เฉลี่ยทุกสาขา</div>`;
 }
-document.addEventListener('click',e=>{const a=e.target.closest?e.target.closest('[data-sd]'):null;
+document.addEventListener('click',e=>{const u=e.target.closest?e.target.closest('[data-csup]'):null;if(u&&window.csUp){window.csUp(u.dataset.csup);return}
+  const a=e.target.closest?e.target.closest('[data-sd]'):null;
   if(a&&mdl){const s=mdl.st.find(x=>x.c===a.dataset.sd);if(!s)return;const m=mdl,ds=m.sdays;
     const o=document.createElement('div');o.id='sdm';
     const isOpen=(x,d)=>!x.o||x.o<=d;
@@ -774,12 +803,14 @@ async function saveDay(doc){
   const {error}=await sb.from('daily').upsert({d:doc.d,data:doc,updated_at:new Date().toISOString(),updated_by:me&&me.email});
   if(error)throw error}
 async function loadAll(){
-  const [c,m,d,st]=await Promise.all([
+  const [c,m,d,st,cs]=await Promise.all([
     sb.from('campaigns').select('id,sort,data').order('sort'),
     sb.from('master').select('data').eq('id',1).maybeSingle(),
     sb.from('daily').select('d,data'),
-    sb.from('settings').select('key,data').eq('key','taenjai_quota').maybeSingle()]);
+    sb.from('settings').select('key,data').eq('key','taenjai_quota').maybeSingle(),
+    sb.from('campaign_stores').select('campaign_id,data')]);
   if(c.error)throw c.error; if(d.error)throw d.error;
+  CS={};((cs&&cs.data)||[]).forEach(x=>{CS[x.campaign_id]=x.data});
   if(st&&st.data&&st.data.data){SKUS.forEach(k=>{const v=st.data.data[k.a];if(Number.isFinite(v)&&v>=0)k.q=v});applyQuota()}
   CAMP.length=0;(c.data||[]).forEach(r=>CAMP.push(r.data));
   if(m.data&&m.data.data){for(const k in M)delete M[k];for(const k in X)delete X[k];
@@ -854,6 +885,46 @@ window.qEdit=i=>{
       const nq={};SKUS.forEach((s,j)=>{nq[s.a]=j===i?v:s.q});
       const r=await sb.from('settings').upsert({key:'taenjai_quota',data:nq,updated_by:me.email,updated_at:new Date().toISOString()});if(r.error)throw r.error;
       await qLog(k.a,'แทนใจ › '+k.n,k.q,v);k.q=v;applyQuota()}});
+};
+window.csUp=id=>{
+  if(!isAdm)return;const c=CAMP.find(x=>x.id===id);if(!c)return;
+  const inp=document.createElement('input');inp.type='file';inp.accept='.xlsx,.xls';
+  inp.onchange=async()=>{const f=inp.files[0];if(!f)return;
+    closeQM();const o=document.createElement('div');o.id='qm';document.body.appendChild(o);o.onclick=e=>{if(e.target===o)closeQM()};
+    o.innerHTML='<div class="box"><h3>กำลังอ่านไฟล์…</h3></div>';
+    try{
+      const wb=XLSX.read(await f.arrayBuffer(),{type:'array'});const ws=wb.Sheets[wb.SheetNames[0]];
+      const rows=XLSX.utils.sheet_to_json(ws,{header:1,raw:true,defval:null});
+      const h=(rows[0]||[]).map(x=>String(x||'').trim());
+      const ix={d:h.indexOf('Created Date'),c:h.indexOf('Store Code'),n:h.indexOf('Store Name'),a:h.indexOf('Article No.'),q:h.indexOf('Redeem Quantity')};
+      if(Object.values(ix).some(v=>v<0))throw new Error('ไม่ใช่รายงาน Member Reward Transaction Report (หาหัวคอลัมน์ไม่ครบ)');
+      const nmI=h.findIndex(x=>/article (name|desc)|product name|description/i.test(x));
+      const lo=c.s,hi=c.extLast&&c.extLast>c.e?c.extLast:c.e;
+      const art={};let used=0;
+      for(let i=1;i<rows.length;i++){const r=rows[i];if(!r)continue;const dd=pdate(r[ix.d]);if(!dd||dd<lo||dd>hi)continue;
+        const code=String(r[ix.c]||'').trim(),a=String(r[ix.a]||'').trim();if(!code||!a)continue;const q=Number(r[ix.q])||0;
+        const e=art[a]||(art[a]={a,nm:nmI>=0?String(r[nmI]||''):'',q:0,s:{},n:{}});e.q+=q;e.s[code]=(e.s[code]||0)+q;
+        e.n[code]=String(r[ix.n]||'').replace(/^ซีเจ (มาร์ท|เอ็กซ์) \((.*)\)$/,'$2').trim();used++}
+      const list=Object.values(art).sort((x,y)=>y.q-x.q);
+      if(!list.length)throw new Error('ไม่พบรายการแลกในช่วง '+lo+' ถึง '+hi+' ในไฟล์นี้');
+      let best=null;if(c.r)list.forEach(e=>{const dd=Math.abs(e.q-c.r);if(dd<=c.r*0.2&&(!best||dd<Math.abs(best.q-c.r)))best=e});
+      o.innerHTML=`<div class="box" style="max-width:560px"><h3>เลือกสินค้าของแคมเปญ</h3><div class="sk">${esc(c.name)} · ช่วง ${lo} ถึง ${hi} · ยอดแลกในระบบ ${nf(c.r||0)} ชิ้น</div>
+        <div style="max-height:40vh;overflow:auto">${list.map((e,j)=>`<label style="display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px solid var(--line);font-size:17px"><input type="checkbox" data-ai="${j}"${best&&best.a===e.a?' checked':''}><span style="flex:1">${esc(e.a)} ${esc(e.nm)}</span><b>${nf(e.q)}</b></label>`).join('')}</div>
+        <div class="imp" id="csi"></div><div class="msg" id="qe"></div>
+        <div class="row"><button id="qc">ยกเลิก</button><button class="pri" id="qs">บันทึก</button></div></div>`;
+      const pick=()=>Array.from(o.querySelectorAll('[data-ai]')).filter(x=>x.checked).map(x=>list[+x.dataset.ai]);
+      const upd=()=>{const t=pick().reduce((a,e)=>a+e.q,0);$('#csi').textContent='รวมที่เลือก '+nf(t)+' ชิ้น'+(c.r!=null?' · ยอดแคมเปญ '+nf(c.r)+' ชิ้น'+(t===c.r?' (ตรงกัน)':' (ต่าง '+nf(t-c.r)+')'):'')};
+      o.querySelectorAll('[data-ai]').forEach(x=>x.onchange=upd);upd();
+      $('#qc').onclick=closeQM;
+      $('#qs').onclick=async()=>{const sel=pick();if(!sel.length)return $('#qe').innerHTML='<span class="dn">เลือกสินค้าอย่างน้อย 1 รายการ</span>';
+        const bt=$('#qs');bt.disabled=true;bt.textContent='กำลังบันทึก…';
+        const s={},n={};let tot=0;sel.forEach(e=>{for(const k in e.s){s[k]=(s[k]||0)+e.s[k]}Object.assign(n,e.n);tot+=e.q});
+        const data={s,n:Object.fromEntries(Object.keys(n).filter(k=>!M[k]&&!X[k]).map(k=>[k,n[k]])),arts:sel.map(e=>e.a),tot,rng:[lo,hi],by:me.email,upAt:new Date().toISOString()};
+        const r=await sb.from('campaign_stores').upsert({campaign_id:id,data,updated_by:me.email,updated_at:data.upAt});
+        if(r.error){bt.disabled=false;bt.textContent='บันทึก';return $('#qe').innerHTML='<span class="dn">บันทึกไม่ได้: '+esc(r.error.message)+'</span>'}
+        CS[id]=data;closeQM();render()};
+    }catch(err){o.innerHTML='<div class="box"><h3>อ่านไฟล์ไม่ได้</h3><div class="msg"><span class="dn">'+esc(err.message)+'</span></div><div class="row"><button id="qc">ปิด</button></div></div>';$('#qc').onclick=closeQM}
+  };inp.click();
 };
 window.cqEdit=(id,j)=>{
   if(!isAdm)return;const ci=CAMP.findIndex(c=>c.id===id);if(ci<0)return;
